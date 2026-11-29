@@ -586,6 +586,49 @@ def test_wavelength_range_no_overlap(tmpdir, binned):
     assert 'does not overlap with the wavelength range of the dust optical properties' in exc.value.args[0]
 
 
+def linked_dust_model(tmpdir, wav_min, wav_max):
+    # Model that links to a dust file rather than containing the dust
+    # properties, as when the model is written with copy=False
+    dust_file = tmpdir.join('dust.hdf5').strpath
+    get_test_dust().write(dust_file)
+    m = Model()
+    m.set_cartesian_grid([-1., 1.], [-1., 1.], [-1., 1.])
+    m.add_density_grid(np.array([[[1.]]]), dust_file)
+    i = m.add_peeled_images(sed=True, image=False)
+    i.set_viewing_angles([45.], [45.])
+    i.set_wavelength_range(5, wav_min, wav_max)
+    m.set_n_photons(initial=1, imaging=1)
+    return m, dust_file
+
+
+@pytest.mark.skipif('os.geteuid() == 0', reason='file permissions do not apply to root')
+def test_wavelength_range_linked_dust_read_only(tmpdir):
+
+    # Regression test for a bug that caused the dust files that a model links
+    # to to be opened for writing when checking the wavelength range, which
+    # failed if the file could not be opened for writing (and was then
+    # silently skipped), and which locked the file, so that other processes
+    # reading it at the same time failed.
+
+    m, dust_file = linked_dust_model(tmpdir, 1.e6, 1.e7)
+    os.chmod(dust_file, 0o444)
+    with pytest.raises(ValueError) as exc:
+        m.write(tmpdir.join(random_id()).strpath, copy=False)
+    assert 'does not overlap with the wavelength range of the dust optical properties' in exc.value.args[0]
+
+
+def test_linked_dust_file_not_modified(tmpdir):
+
+    # Writing a model that links to a dust file should not modify the dust
+    # file, including its modification time (which would for example cause
+    # workflow tools to consider it to have changed)
+
+    m, dust_file = linked_dust_model(tmpdir, 0.1, 1.e4)
+    os.utime(dust_file, (1.e9, 1.e9))
+    m.write(tmpdir.join(random_id()).strpath, copy=False)
+    assert os.path.getmtime(dust_file) == 1.e9
+
+
 def test_wavelength_range_multiple_dust(tmpdir, caplog):
     # The range covered by all dust types is what matters
     dust = IsotropicDust([3.e11, 3.e14], [0.5, 0.5], [1., 1.])

@@ -797,10 +797,25 @@ class Model(FreezableClass, RunConf):
             # Check that the wavelength ranges of the SEDs/images are covered
             # by the dust optical properties, since photons can only have
             # frequencies within the range covered by all dust types.
-            try:
-                dust_nu = [root['Dust'][dust]['optical_properties']['nu'] for dust in root['Dust']]
-            except (KeyError, OSError):  # e.g. link to missing file
-                dust_nu = []
+            dust_nu = []
+            for dust in root['Dust']:
+                link = root['Dust'].get(dust, getlink=True)
+                try:
+                    if isinstance(link, h5py.ExternalLink):
+                        # Read linked dust files in read-only mode, since
+                        # following the link from this file (which is open
+                        # for writing) would open the dust file for writing
+                        # and lock it, which fails if it is open elsewhere
+                        path = link.filename
+                        if not os.path.isabs(path):
+                            path = os.path.join(os.path.dirname(os.path.abspath(filename)), path)
+                        with h5py.File(path, 'r') as f_dust:
+                            dust_nu.append(f_dust[link.path]['optical_properties']['nu'][()])
+                    else:
+                        dust_nu.append(root['Dust'][dust]['optical_properties']['nu'][()])
+                except (KeyError, OSError):  # e.g. link to missing file
+                    dust_nu = []
+                    break
             if len(dust_nu) > 0:
                 # Allow for rounding errors when converting to wavelength
                 dust_wav_min = c / min(np.max(nu) for nu in dust_nu) * 1.e4 * (1. - 1.e-10)
