@@ -601,7 +601,7 @@ def linked_dust_model(tmpdir, wav_min, wav_max):
     return m, dust_file
 
 
-@pytest.mark.skipif('os.geteuid() == 0', reason='file permissions do not apply to root')
+@pytest.mark.skipif(hasattr(os, 'geteuid') and os.geteuid() == 0, reason='file permissions do not apply to root')
 def test_wavelength_range_linked_dust_read_only(tmpdir):
 
     # Regression test for a bug that caused the dust files that a model links
