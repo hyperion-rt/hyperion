@@ -3,6 +3,7 @@ import os
 import sys
 import subprocess
 import multiprocessing
+from contextlib import contextmanager
 from copy import deepcopy
 
 import h5py
@@ -16,7 +17,7 @@ from ..grid import CartesianGrid, SphericalPolarGrid, CylindricalPolarGrid, Octr
 from ..sources import PointSource, PointSourceCollection, SphericalSource, ExternalSphericalSource, ExternalBoxSource, MapSource, PlaneParallelSource, read_source
 from ..conf import RunConf, PeeledImageConf, BinnedImageConf, OutputConf
 from ..util.constants import c
-from ..util.functions import FreezableClass, link_or_copy, open_read_only, is_numpy_array, bool2str, str2bool
+from ..util.functions import FreezableClass, link_or_copy, is_numpy_array, bool2str, str2bool
 from ..dust import SphericalDust
 from ..util.validator import validate_scalar
 from ..util.nans import check_for_nans
@@ -24,6 +25,21 @@ from ..util.nans import check_for_nans
 from .model_output import ModelOutput
 
 logger = logging.getLogger(__name__)
+
+
+def _dust_frequencies(dust):
+    """
+    Return the frequencies of the optical properties of a dust type, given as
+    a filename, an HDF5 group, or a SphericalDust instance. Only the
+    frequencies are read from files.
+    """
+    if isinstance(dust, str):
+        with h5py.File(dust, 'r') as f:
+            return f['optical_properties']['nu']
+    elif isinstance(dust, h5py.Group):
+        return dust['optical_properties']['nu']
+    else:
+        return dust.optical_properties.nu
 
 
 class Configuration(FreezableClass):
@@ -599,6 +615,23 @@ class Model(FreezableClass, RunConf):
         # Close the file
         f.close()
 
+    @contextmanager
+    def _dust_types(self):
+        """
+        Give access to the dust types without reading them from a file being
+        written. This yields a list in which each dust type is a filename, an
+        HDF5 group (in a file opened in read-only mode, if the dust types are
+        linked from another file), or a SphericalDust instance.
+        """
+        if isinstance(self.dust, h5py.ExternalLink):
+            with h5py.File(self.dust.filename, 'r') as f:
+                g_dust = f[self.dust.path]
+                yield [g_dust[name] for name in g_dust]
+        elif isinstance(self.dust, h5py.Group):
+            yield [self.dust[name] for name in self.dust]
+        else:
+            yield list(self.dust)
+
     def write(self, filename=None, compression=True, copy=True,
               absolute_paths=False, wall_dtype=float,
               physics_dtype=float, overwrite=True):
@@ -792,34 +825,30 @@ class Model(FreezableClass, RunConf):
             else:
                 raise ValueError("Unknown type for dust attribute: %s" % type(self.dust))
 
-            # The dust properties are read through open_read_only, since the
-            # dust (or the whole Dust group) can be a link to another file,
-            # and following it from this file would open that file for
-            # writing.
-            with open_read_only(root, 'Dust') as g_dust:
+            # The dust properties are read from where they come from rather
+            # than from the file being written, since the dust (or the whole
+            # Dust group) can be a link to another file, and following it
+            # from the file being written would open that file for writing.
+            with self._dust_types() as dust_types:
 
-                _n_dust = len(g_dust)
+                _n_dust = len(dust_types)
 
                 # Check that the wavelength ranges of the SEDs/images are
                 # covered by the dust optical properties, since photons can
                 # only have frequencies within the range covered by all dust
                 # types.
-                dust_nu = []
-                for name in g_dust:
-                    try:
-                        with open_read_only(g_dust, name) as dust:
-                            dust_nu.append(dust['optical_properties']['nu'][()])
-                    except (KeyError, OSError):  # e.g. link to missing file
-                        dust_nu = []
-                        break
+                try:
+                    dust_nu = [_dust_frequencies(dust) for dust in dust_types]
+                except (KeyError, OSError):  # e.g. missing file
+                    dust_nu = []
+                if any(nu is None for nu in dust_nu):
+                    dust_nu = []
 
                 # Read the dust properties if needed to convert the minimum
                 # temperature to a specific energy
-                dust_types = []
                 if self._minimum_temperature is not None:
-                    for name in g_dust:
-                        with open_read_only(g_dust, name) as dust:
-                            dust_types.append(SphericalDust(dust))
+                    dust_types = [SphericalDust(dust) if isinstance(dust, (str, h5py.Group)) else dust
+                                  for dust in dust_types]
 
             if len(dust_nu) > 0:
                 # Allow for rounding errors when converting to wavelength
