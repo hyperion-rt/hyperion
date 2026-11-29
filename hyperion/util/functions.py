@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import tempfile
+from contextlib import contextmanager
 
 import h5py
 import numpy as np
@@ -64,6 +65,36 @@ def link_or_copy(group, name, link, copy, absolute_paths=False):
             group[name] = h5py.ExternalLink(os.path.abspath(link.filename), link.path)
         else:
             group[name] = h5py.ExternalLink(os.path.relpath(link.filename, os.path.dirname(group.file.filename)), link.path)
+
+
+@contextmanager
+def open_read_only(group, name):
+    '''
+    Access a group or dataset that may be an external link, without opening
+    the linked file for writing.
+
+    Following an external link from a file that is open for writing opens the
+    linked file for writing too, which locks it (so that other processes
+    reading it at the same time fail) and changes its modification time. If
+    the item is an external link, the linked file is instead opened in
+    read-only mode (any links followed from it are then also opened in
+    read-only mode).
+
+    Parameters
+    ----------
+    group : h5py.Group
+        The group containing the item
+    name : str
+        The name of the item in the group
+    '''
+    link = group.get(name, getlink=True)
+    if isinstance(link, h5py.ExternalLink):
+        # Relative paths in links are relative to the file containing the link
+        path = os.path.join(os.path.dirname(os.path.abspath(group.file.filename)), link.filename)
+        with h5py.File(path, 'r') as f:
+            yield f[link.path]
+    else:
+        yield group[name]
 
 
 class FreezableClass(object):

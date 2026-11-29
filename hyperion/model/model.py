@@ -16,7 +16,7 @@ from ..grid import CartesianGrid, SphericalPolarGrid, CylindricalPolarGrid, Octr
 from ..sources import PointSource, PointSourceCollection, SphericalSource, ExternalSphericalSource, ExternalBoxSource, MapSource, PlaneParallelSource, read_source
 from ..conf import RunConf, PeeledImageConf, BinnedImageConf, OutputConf
 from ..util.constants import c
-from ..util.functions import FreezableClass, link_or_copy, is_numpy_array, bool2str, str2bool
+from ..util.functions import FreezableClass, link_or_copy, open_read_only, is_numpy_array, bool2str, str2bool
 from ..dust import SphericalDust
 from ..util.validator import validate_scalar
 from ..util.nans import check_for_nans
@@ -792,30 +792,35 @@ class Model(FreezableClass, RunConf):
             else:
                 raise ValueError("Unknown type for dust attribute: %s" % type(self.dust))
 
-            _n_dust = len(root['Dust'])
+            # The dust properties are read through open_read_only, since the
+            # dust (or the whole Dust group) can be a link to another file,
+            # and following it from this file would open that file for
+            # writing.
+            with open_read_only(root, 'Dust') as g_dust:
 
-            # Check that the wavelength ranges of the SEDs/images are covered
-            # by the dust optical properties, since photons can only have
-            # frequencies within the range covered by all dust types.
-            dust_nu = []
-            for dust in root['Dust']:
-                link = root['Dust'].get(dust, getlink=True)
-                try:
-                    if isinstance(link, h5py.ExternalLink):
-                        # Read linked dust files in read-only mode, since
-                        # following the link from this file (which is open
-                        # for writing) would open the dust file for writing
-                        # and lock it, which fails if it is open elsewhere
-                        path = link.filename
-                        if not os.path.isabs(path):
-                            path = os.path.join(os.path.dirname(os.path.abspath(filename)), path)
-                        with h5py.File(path, 'r') as f_dust:
-                            dust_nu.append(f_dust[link.path]['optical_properties']['nu'][()])
-                    else:
-                        dust_nu.append(root['Dust'][dust]['optical_properties']['nu'][()])
-                except (KeyError, OSError):  # e.g. link to missing file
-                    dust_nu = []
-                    break
+                _n_dust = len(g_dust)
+
+                # Check that the wavelength ranges of the SEDs/images are
+                # covered by the dust optical properties, since photons can
+                # only have frequencies within the range covered by all dust
+                # types.
+                dust_nu = []
+                for name in g_dust:
+                    try:
+                        with open_read_only(g_dust, name) as dust:
+                            dust_nu.append(dust['optical_properties']['nu'][()])
+                    except (KeyError, OSError):  # e.g. link to missing file
+                        dust_nu = []
+                        break
+
+                # Read the dust properties if needed to convert the minimum
+                # temperature to a specific energy
+                dust_types = []
+                if self._minimum_temperature is not None:
+                    for name in g_dust:
+                        with open_read_only(g_dust, name) as dust:
+                            dust_types.append(SphericalDust(dust))
+
             if len(dust_nu) > 0:
                 # Allow for rounding errors when converting to wavelength
                 dust_wav_min = c / min(np.max(nu) for nu in dust_nu) * 1.e4 * (1. - 1.e-10)
@@ -849,8 +854,7 @@ class Model(FreezableClass, RunConf):
                     _minimum_temperature = self._minimum_temperature
 
                 _minimum_specific_energy = []
-                for i, dust in enumerate(root['Dust']):
-                    d = SphericalDust(root['Dust'][dust])
+                for i, d in enumerate(dust_types):
                     _minimum_specific_energy.append(d.temperature2specific_energy(_minimum_temperature[i]))
 
             elif self._minimum_specific_energy is not None:

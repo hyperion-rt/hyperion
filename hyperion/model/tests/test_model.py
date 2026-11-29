@@ -629,6 +629,43 @@ def test_linked_dust_file_not_modified(tmpdir):
     assert os.path.getmtime(dust_file) == 1.e9
 
 
+def test_linked_dust_file_not_modified_minimum_temperature(tmpdir):
+
+    # As above, but with a minimum temperature, which requires the dust
+    # properties to be read to convert it to a specific energy
+
+    m, dust_file = linked_dust_model(tmpdir, 0.1, 1.e4)
+    m.set_minimum_temperature(10.)
+    os.utime(dust_file, (1.e9, 1.e9))
+    filename = tmpdir.join(random_id()).strpath
+    m.write(filename, copy=False)
+    assert os.path.getmtime(dust_file) == 1.e9
+    with h5py.File(filename, 'r') as f:
+        assert f['Grid/Quantities'].attrs['minimum_specific_energy'][0] > 0
+
+
+@pytest.mark.parametrize('minimum_temperature', [None, 10.])
+def test_linked_quantities_file_not_modified(tmpdir, minimum_temperature):
+
+    # Writing a model that uses the dust (and density) of another model with
+    # copy=False, so that the whole Dust group is a link to the other model,
+    # should not modify the other model
+
+    m, _ = linked_dust_model(tmpdir, 0.1, 1.e4)
+    source = tmpdir.join(random_id()).strpath
+    m.write(source, copy=True)
+
+    m2 = Model()
+    m2.use_geometry(source)
+    m2.use_quantities(source, copy=False)
+    if minimum_temperature is not None:
+        m2.set_minimum_temperature(minimum_temperature)
+    m2.set_n_photons(initial=1, imaging=1)
+    os.utime(source, (1.e9, 1.e9))
+    m2.write(tmpdir.join(random_id()).strpath, copy=False)
+    assert os.path.getmtime(source) == 1.e9
+
+
 def test_wavelength_range_multiple_dust(tmpdir, caplog):
     # The range covered by all dust types is what matters
     dust = IsotropicDust([3.e11, 3.e14], [0.5, 0.5], [1., 1.])
