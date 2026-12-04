@@ -102,6 +102,10 @@ html_theme = 'sphinx_book_theme'
 # documentation.
 #html_theme_options = {}
 
+# Use a title without the version for the sidebar and page titles, since the
+# version from setuptools_scm can include a development suffix
+html_title = 'Hyperion documentation'
+
 # Add any paths that contain custom themes here, relative to this directory.
 #html_theme_path = []
 
