@@ -31,7 +31,8 @@ New features
 
 The spectrum of the energy absorbed in each cell, from which the radiation
 field in each cell can be derived, can now be computed and written out in
-addition to the total specific energy (see :doc:`../setup/setup_conf`).
+addition to the total specific energy (see :doc:`../setup/setup_conf`). Thanks
+to Desika Narayanan for providing this new feature.
 
 Voronoi grids can now be bounded by a spherical wall, so that the cells of
 models that fill a sphere do not extend into the corners of the rectangular
