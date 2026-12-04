@@ -41,7 +41,7 @@ If you need consulting on using Hyperion beyond the current documentation, then
 please `contact me <mailto:thomas.robitaille@gmail.com>`_ with details of your
 project.
 
-For details of changes between Hyperion versions, see the `changelog <https://github.com/hyperion-rt/hyperion/blob/main/CHANGES.md>`_.
+For a summary of the main changes in recent versions of Hyperion, see :doc:`whatsnew/index`, and for the full details of the changes between versions, see the `changelog <https://github.com/hyperion-rt/hyperion/blob/main/CHANGES.md>`_.
 
 .. _units-and-constants:
 
@@ -76,6 +76,7 @@ Documentation
 .. toctree::
    :maxdepth: 1
 
+   whatsnew/index.rst
    installation/installation.rst
    important/important.rst
    setup/setup.rst
