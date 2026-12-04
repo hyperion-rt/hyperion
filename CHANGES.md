@@ -1,3 +1,102 @@
+## v1.0.0 - 2026-12-04
+
+<!-- Release notes generated using configuration in .github/release.yml at v1.0.0 -->
+### What's Changed
+
+#### Bug Fixes
+
+* Fix bug with C array datatype which caused issues on Windows. by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/247
+* Fixes related to ISRF changes by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/255
+* Get rid of MPI compilation warnings by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/256
+* Fix compilation errors/warnings by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/257
+* Fixes errors that occur when running test suite with binaries compiled in debug mode by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/258
+* Update fortranlib submodule by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/259
+* Fix debug compilation warnings by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/260
+* Fix a number of bugs/corner cases by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/261
+* Update fortranlib to include latest bug fixes by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/262
+* Fixes to MPI to improve robustness by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/263
+* Fixes to Python module by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/264
+* Fix spot spectra for stars with spots by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/265
+* Fix specific energy spectrum when PDA and MRW are used, as well as dust sublimation capping by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/267
+* Fixes related to geometry by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/266
+* Fix precision and monochromatic threshold issues by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/269
+* Imaging-related fixes by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/272
+* Build the MPI binaries by making the MPI wrapper call h5fc when the h5fc from HDF5 2 ignores HDF5_FC by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/274
+* Update optical constants after the MRW frequency resampling by @keflavich in https://github.com/hyperion-rt/hyperion/pull/277
+* Copy all the monochromatic settings when converting an AnalyticalYSOModel to a Model by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/283
+* Give each MPI process a distinct non-degenerate random seed by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/285
+* Do not follow external links after creating them in link_or_copy by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/286
+* Check photon numbers for consistency only when writing the model by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/297
+* Raise an error when MRW or PDA is used with non-LTE dust by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/291
+* Skip peeled photons that cannot be placed in a cell by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/290
+* Make Model.run work in notebooks by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/295
+* Make tau_to_radius work with AnalyticalYSOModel by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/301
+* Stop killing octree photons that start on cell edges, vertices or near walls by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/292
+* Enable testing with binaries on MacOS by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/314
+* Allow setting the array attribute of grid views by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/296
+* Make component='source'/'dust' work with basic and detailed origin tracking by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/287
+* Fix OctreeGrid.to_yt with yt 4.1 and later by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/319
+* Fix swapped x and z axes in AMRGrid.from_yt by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/318
+* Improve checks of AMR grid setup by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/321
+* Avoid modifying dust file when opening it during model writing by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/325
+
+#### New Features
+
+* Compute and save the ISRF in every cell by @dnarayanan in https://github.com/hyperion-rt/hyperion/pull/231
+* Use bin edges internally for frequency-dependent specific energy by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/268
+* Add ability to specify logfile= for run_with_vertical_hseq by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/271
+* Switch from astropy logger to python logging module and other cleanup by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/270
+* Compile with -O2 by default when using gfortran by @keflavich in https://github.com/hyperion-rt/hyperion/pull/276
+* Add -flto to gfortran optimizations by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/280
+* Stop peeling off photons once tau exceeds 1000 (by default) by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/281
+* Pre-compute minimum optical depth to escape a cell by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/282
+* Add an emission_sampling_exponent option to set_monochromatic by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/284
+* Store the node name in the output file by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/294
+* Add a -d option to turn on all debugging output by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/293
+* Expose filter names on SED and Image objects by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/299
+* Add support for bounding Voronoi grids with a spherical wall by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/288
+* Check that SED and image wavelength ranges are covered by the dust by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/303
+* Warn when re-reading final quantities from a model whose dust sublimated by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/302
+
+#### Documentation
+
+* Updated installation instructions and sphinx theme by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/250
+* Describe how to get the library dust models from the hyperion-dust package by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/279
+* Clarify columns included in the mean_opacities file by @keflavich in https://github.com/hyperion-rt/hyperion/pull/229
+* Update the logging docs for the standard library loggers by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/311
+* Fix the MapSource docstring by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/310
+* State in the docs that wavelengths are in microns by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/308
+* Document that dust emissivities do not need to be normalized by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/306
+* Document how to access mean opacities by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/309
+* Add a troubleshooting page describing known problems when running Hyperion by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/315
+* Document how to avoid macOS firewall popups when running with MPI by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/289
+* Document importing yt datasets and update the yt docs by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/307
+* Add a tutorial for computing vertical hydrostatic equilibrium by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/312
+* Add a tutorial showing how to set up a model on a Voronoi grid by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/316
+* Use hyperion-dust where possible instead of recommending downloading dust file by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/317
+* Add an example of using srun to launch the MPI code on clusters that use SLURM by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/320
+* Remove empty lines at the end of code included with literalinclude in the docs by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/322
+
+#### Other Changes
+
+* Updated Pinte bit-level test files for two failing tests by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/248
+* Added Python 3.13 CI by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/251
+* Fixes for continuous integration by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/254
+* Compile each binary in its own build directory so that the targets can be built in parallel by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/275
+* Add tests for tau_to_radius by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/300
+* Add full Model write/read round-trip tests for all grid types by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/305
+* Fix the Voronoi case of the model I/O round-trip test by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/313
+* Add tests for the vertical hydrostatic equilibrium helpers by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/304
+* Import the grid cell equality operator by the name it is declared with by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/323
+* Use a disk extending to 10 au in the hydrostatic equilibrium tutorial by @astrofrog in https://github.com/hyperion-rt/hyperion/pull/324
+
+### New Contributors
+
+* @dnarayanan made their first contribution in https://github.com/hyperion-rt/hyperion/pull/231
+* @keflavich made their first contribution in https://github.com/hyperion-rt/hyperion/pull/276
+
+**Full Changelog**: https://github.com/hyperion-rt/hyperion/compare/v0.9.11...v1.0.0
+
 ## v0.9.10 - 2019-02-08
 
 - Fixed compatibility with HDF5 1.10.x. [#188]
