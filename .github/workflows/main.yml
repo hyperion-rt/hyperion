@@ -33,6 +33,9 @@ jobs:
         - linux: py313-test
         - macos: py313-test
 
+        # Tests with the minimum versions of the dependencies
+        - linux: py311-test-oldestdeps
+
         # Bit-level tests
         - linux: py311-test-bitlevel
           runs-on: ubuntu-24.04
