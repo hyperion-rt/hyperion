@@ -60,11 +60,14 @@ The packages required for the Fortran part of Hyperion are:
 
 * A Fortran compiler. The following compilers are known to work:
 
-  * gfortran 4.3 and later
-  * ifort 11 and later
-  * pgfortran 11 and above
+  * gfortran 8 and later
+  * Intel ifx
+  * NVIDIA nvfortran
 
-* `HDF5 <http://www.hdfgroup.org/HDF5/>`_ 1.8.x or 1.10.x with the Fortran bindings
+* `HDF5 <http://www.hdfgroup.org/HDF5/>`_ 1.10 or later (including HDF5 2)
+  with the Fortran bindings. HDF5 1.8 can also be used, by setting the
+  ``HYPERION_HDF5_VERSION`` environment variable to ``18`` when running
+  ``configure``.
 
 * An MPI installation (e.g. `MPICH2 <http://www.mpich.org/>`_ or `OpenMPI
   <http://www.open-mpi.org/>`_) with the Fortran bindings
@@ -81,22 +84,26 @@ There are nevertheless a couple of simple cases. First, on Debian-based Linux
 distributions (including Ubuntu), you should be able to install these
 dependencies with::
 
-    apt-get install libmpich2-dev libhdf5-serial-dev
+    apt-get install gfortran libhdf5-dev libmpich-dev
 
 On Fedora Linux distributions, you should be able to install these
 dependencies with::
 
-    yum install hdf5-static mpich-devel libgfortran-static
+    dnf install gcc-gfortran hdf5-devel mpich-devel
+
+after which the MPICH compiler wrappers can be made available with ``module
+load mpi/mpich-x86_64``.
 
 Python dependencies
 -------------------
 
-The packages required for the Python code (in addition to Python itself) are:
+The Python code requires Python 3.11 or later, and the following packages:
 
-* `NumPy <http://www.numpy.org>`_ 1.11 or later
-* `Matplotlib <http://matplotlib.org>`_ 1.5 or later
-* `h5py <http://www.h5py.org>`_ 2.4 or later
-* `Astropy <http://www.astropy.org>`_ 1.2 or later
+* `NumPy <https://numpy.org>`_ 1.25 or later
+* `Matplotlib <https://matplotlib.org>`_ 3.6 or later
+* `h5py <https://www.h5py.org>`_ 3.8 or later
+* `Astropy <https://www.astropy.org>`_ 5.2 or later
+* `decorator <https://github.com/micheles/decorator>`_ 5.0 or later
 
 The `yt <http://yt-project.org/>`_ package (4.1 or later) is optional, and is
 needed to convert grids to and from yt datasets (see
