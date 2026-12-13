@@ -396,10 +396,10 @@ contains
     logical,intent(out) :: killed
 
     ! If specified, the integration stops once the optical depth exceeds
-    ! tau_max, and tau is then the optical depth integrated so far. This is
-    ! only used for peeled photons, for which the contribution exp(-tau) is
-    ! then negligible - the forced first interaction algorithms need the
-    ! full optical depth to escape.
+    ! tau_max, and the photon is then killed. This is only used for peeled
+    ! photons, for which the contribution exp(-tau) is then negligible - the
+    ! forced first interaction algorithms need the full optical depth to
+    ! escape.
     real(dp),intent(in),optional :: tau_max
 
     real(dp)  :: tmin, t_source, t_current
@@ -483,8 +483,14 @@ contains
 
        if(finished) return
 
+       ! If the optical depth exceeds the maximum, the contribution of the
+       ! photon is negligible, so it is dropped rather than counted with the
+       ! optical depth integrated so far.
        if(present(tau_max)) then
-          if(tau > tau_max) return
+          if(tau > tau_max) then
+             killed = .true.
+             return
+          end if
        end if
 
        p%on_wall = .true.

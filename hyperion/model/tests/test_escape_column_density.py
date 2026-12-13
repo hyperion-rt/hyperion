@@ -159,15 +159,12 @@ def test_peeloff_hidden_cells(tmpdir, escape):
     flux = source_flux(tmpdir, escape=escape, peeloff_tau_max=10.)
     np.testing.assert_allclose(flux / reference, np.exp(-5.), rtol=1e-10)
 
-    # The optical depth to escape is higher than the maximum. Without the
-    # minimum escape column density, the optical depth integration stops once
-    # it exceeds the maximum, and with it, the photons are not peeled off at
-    # all.
+    # The optical depth to escape is higher than the maximum, so the photons
+    # are not peeled off at all. Without the minimum escape column density,
+    # this happens once the optical depth integration exceeds the maximum,
+    # and with it, the integration is skipped altogether.
     flux = source_flux(tmpdir, escape=escape, peeloff_tau_max=2.)
-    if escape:
-        assert flux == 0.
-    else:
-        assert np.exp(-2.1) <= flux / reference <= np.exp(-2.) * (1 + 1e-10)
+    assert flux == 0.
 
 
 def dust_flux(tmpdir, emission_max_escape_optical_depth):
