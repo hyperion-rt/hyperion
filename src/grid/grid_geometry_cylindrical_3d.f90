@@ -641,7 +641,13 @@ contains
     ! If we are on the inner wall, then we should discard the
     ! intersection with the smallest absolute value as this will be the
     ! wall we are on. Otherwise, we should include both values.
-    if(p%on_wall_id%w1 == -1) then
+    ! An inner wall of radius zero (the axis or the origin) can only be
+    ! touched, never crossed, but rounding errors can give a ray passing
+    ! very close to it a spurious intersection, which would then make
+    ! the photon leave the grid, so it is skipped.
+    if(geo%wr2(p%icell%i1) == 0._dp) then
+       continue
+    else if(p%on_wall_id%w1 == -1) then
        if(abs(t1) < abs(t2)) then
           call insert_t(t2, 1, -1, geo%ew1(p%icell%i1))
        else

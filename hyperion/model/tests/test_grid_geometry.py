@@ -153,3 +153,43 @@ def test_theta_wall_viewing_angle():
     # viewing angle that exactly matches the theta wall
     assert np.all(tot > 0.)
     np.testing.assert_allclose(tot[1], 0.5 * (tot[0] + tot[2]), rtol=0.1)
+
+
+@pytest.mark.requires_hyperion_binaries
+@pytest.mark.parametrize('grid_type', ['cylindrical', 'spherical'])
+def test_peeloff_through_zero_radius_inner_wall(tmpdir, grid_type):
+    # A point source sits at x=0.55 in a purely-absorbing cylinder or sphere
+    # of radius 1 with an optical depth of 1 per unit length, and is observed
+    # along the -x direction, so that the peeled photons pass through the
+    # axis or the origin, where the innermost cell has an inner wall of
+    # radius zero. Previously, this wall was found to be intersected, so the
+    # photons were considered to leave the grid there, and the optical depth
+    # was only integrated up to it (0.55) rather than to the edge of the grid
+    # on the other side (1.55).
+    from ...dust import IsotropicDust
+
+    def flux(with_dust):
+        m = Model()
+        if grid_type == 'cylindrical':
+            m.set_cylindrical_polar_grid(np.linspace(0., 1., 11), [-1., 1.], [0., 2. * np.pi])
+        else:
+            m.set_spherical_polar_grid(np.linspace(0., 1., 11), [0., np.pi], [0., 2. * np.pi])
+        dust = IsotropicDust([3.e9, 3.e16], [0., 0.], [1., 1.])
+        dust.set_lte_emissivities(n_temp=10, temp_min=0.1, temp_max=1.e4)
+        m.add_density_grid(np.ones((1, 1, 10)) * (1. if with_dust else 0.), dust)
+        s = m.add_point_source()
+        s.luminosity = 1.
+        s.temperature = 6000.
+        s.position = (0.55, 0., 0.)
+        i = m.add_peeled_images(sed=True, image=False)
+        i.set_viewing_angles([90.], [180.])
+        i.set_track_origin('basic')
+        m.set_n_initial_iterations(0)
+        m.set_monochromatic(True, wavelengths=[1.])
+        m.set_n_photons(imaging_sources=100, imaging_dust=0)
+        m.write(tmpdir.join(random_id()).strpath)
+        out = m.run(tmpdir.join(random_id()).strpath)
+        return out.get_sed(component='source_emit').val[0, 0, 0]
+
+    ratio = flux(with_dust=True) / flux(with_dust=False)
+    np.testing.assert_allclose(ratio, np.exp(-1.55), rtol=1e-10)
