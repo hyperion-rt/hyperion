@@ -53,7 +53,15 @@ default is::
 
 where the depth is measured relative and away from the observer.
 
-Note that in this mode, the optical depth used to calculate the peeling off
-is the total optical depth to the observer, not just the optical depth in
-the slab considered. The slab is only used to determine which emission or
-scattering events should be included in the image.
+Only emission and scattering events inside the depth range are included in
+the image. By default, the optical depth used to calculate the peeling off is
+then only integrated up to the minimum depth, so that the material outside the
+depth range does not contribute to the extinction either, as if the model only
+consisted of the material in the slab considered. This is useful for example
+to compute images of a slab of material taken from a spherical model, to avoid
+spherical geometrical effects. If the material between the slab and the
+observer should instead be treated as foreground material, the optical depth
+can be integrated all the way to the observer (or to the edge of the grid for
+observers outside the grid) with::
+
+    image.set_depth(d_min, d_max, foreground_extinction=True)

@@ -42,6 +42,10 @@ module peeled_images
 
   logical,allocatable :: inside_observer(:)
   logical,allocatable :: ignore_optical_depth(:)
+
+  ! Whether to include the extinction from material between the depth range
+  ! given by d_min and d_max and the observer (or the edge of the grid)
+  logical,allocatable :: foreground_extinction(:)
   type(vector3d_dp), allocatable :: r_peeloff(:)
   type(angle3d_dp), allocatable :: viewing_angles(:)
   ! angles in which to make peeled images
@@ -116,8 +120,9 @@ contains
     ! the photon is in is larger than the maximum optical depth for peeled
     ! photons, the optical depth to the observer would be larger than this
     ! maximum, so we do not peel off the photon (unless the observer is inside
-    ! the grid, since the minimum is computed to the edge of the grid, or the
-    ! optical depth is ignored). This avoids integrating the optical depth up
+    ! the grid or the optical depth is only integrated up to d_min, since the
+    ! minimum is computed to the edge of the grid, or the optical depth is
+    ! ignored). This avoids integrating the optical depth up
     ! to the maximum, and only removes contributions smaller than
     ! exp(-peeloff_tau_max), which are exactly zero in double precision for
     ! the default maximum of 1000. This is not used for polychromatic peeloff
@@ -133,7 +138,8 @@ contains
        iv = view_id(ip)
 
        if(hidden) then
-          if(.not.inside_observer(ig) .and. .not.ignore_optical_depth(ig)) cycle
+          if(.not.inside_observer(ig) .and. .not.ignore_optical_depth(ig) &
+               & .and. (foreground_extinction(ig) .or. d_min(ig) < -huge(1._dp))) cycle
        end if
 
        p = p_orig
@@ -177,17 +183,27 @@ contains
        ! cannot be propagated to the observer
        if(p%killed) cycle
 
-       ! The depth range given by d_min and d_max is only used to select
-       ! which events to include in the image - the optical depth should be
-       ! integrated all the way to the observer (for inside observers) or to
-       ! the edge of the grid (for external observers).
+       ! Only events in the depth range given by d_min and d_max are included
+       ! in the image. By default, the optical depth is then only integrated
+       ! up to d_min, so that material outside the depth range does not
+       ! contribute to the extinction, but if foreground_extinction is set,
+       ! the optical depth is integrated all the way to the observer (for
+       ! inside observers) or to the edge of the grid (for external observers).
        if(inside_observer(ig)) then
           dr = p%r-r_peeloff(ig)
           d = sqrt(dr.dot.dr)
-          tmax = d
+          if(foreground_extinction(ig)) then
+             tmax = d
+          else
+             tmax = d - d_min(ig)
+          end if
        else
           d = -(v_req.dot.p%r)
-          tmax = huge(1._dp)
+          if(foreground_extinction(ig)) then
+             tmax = huge(1._dp)
+          else
+             tmax = d - d_min(ig)
+          end if
        end if
 
        if(d < d_min(ig) .or. d > d_max(ig)) cycle
@@ -322,6 +338,7 @@ contains
 
     allocate(inside_observer(n_groups))
     allocate(ignore_optical_depth(n_groups))
+    allocate(foreground_extinction(n_groups))
     allocate(r_peeloff(n_groups))
     allocate(d_min(n_groups))
     allocate(d_max(n_groups))
@@ -335,6 +352,11 @@ contains
        if(.not. n_view > 0) call error("n_view should be a positive integer", "peeled_images_setup")
        call mp_read_keyword(handle, paths(ig), 'd_min', d_min(ig))
        call mp_read_keyword(handle, paths(ig), 'd_max', d_max(ig))
+       if(mp_exists_keyword(handle, paths(ig), 'foreground_extinction')) then
+          call mp_read_keyword(handle, paths(ig), 'foreground_extinction', foreground_extinction(ig))
+       else
+          foreground_extinction(ig) = .false.
+       end if
        if(inside_observer(ig).and.d_min(ig) < 0.) then
           if(main_process()) call warn("d_min cannot be < 0. for inside observer - resetting to 0", "peeled_images_setup")
           d_min(ig) = 0.
