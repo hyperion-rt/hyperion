@@ -722,12 +722,15 @@ class Model(FreezableClass, RunConf):
             # The minimum optical depth to escape is computed to the edge of
             # the grid along any direction, so cells that are hidden from
             # observers outside the grid may be visible to observers inside
-            # the grid or for images that ignore the optical depth
+            # the grid, for images that ignore the optical depth, or for images
+            # that only integrate the optical depth up to a finite d_min
             if self._monochromatic and self._monochromatic_emission_max_escape_optical_depth is not None:
                 if peel.inside_observer is not None:
                     raise ValueError("Cannot use emission_max_escape_optical_depth with inside observers")
                 if peel.ignore_optical_depth:
                     raise ValueError("Cannot use emission_max_escape_optical_depth with peeled images that ignore the optical depth")
+                if peel.d_min > -np.inf and not peel.foreground_extinction:
+                    raise ValueError("Cannot use emission_max_escape_optical_depth with peeled images with a finite d_min, unless foreground_extinction is set in set_depth")
             peel.write(g_peeled.create_group('group_%05i' % (i + 1)))
 
         # Output configuration for binned images/SEDs

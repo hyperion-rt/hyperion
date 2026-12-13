@@ -886,19 +886,24 @@ def test_inside_observer_flux_dilution(tmpdir):
 
 
 @pytest.mark.requires_hyperion_binaries
-def test_inside_observer_peeloff_optical_depth(tmpdir):
-    # Regression test for integrating the peeloff optical depth all the way to
-    # the (inside) observer. A point source at distance d sits in uniform,
-    # purely-absorbing dust of flat opacity chi and density rho, so its direct
-    # light is attenuated by exp(-chi*rho*d) over the full path to the observer.
-    # A previous implementation integrated the optical depth only to d - d_min,
-    # under-attenuating the source whenever a nonzero depth minimum was set
-    # (comparing the dust/no-dust flux ratio at fixed distance cancels the
-    # 1/d^2 dilution, isolating the optical-depth path).
+@pytest.mark.parametrize('foreground_extinction', [False, True])
+def test_inside_observer_peeloff_optical_depth(tmpdir, foreground_extinction):
+    # A point source at distance d from an inside observer sits in uniform,
+    # purely-absorbing dust of flat opacity chi and density rho. By default,
+    # the optical depth is only integrated up to d_min from the observer, so
+    # the direct light is attenuated by exp(-chi*rho*(d - d_min)), and with
+    # foreground_extinction, it is integrated all the way to the observer, so
+    # it is attenuated by exp(-chi*rho*d). Comparing the dust/no-dust flux
+    # ratio at fixed distance cancels the 1/d^2 dilution, isolating the
+    # optical-depth path.
     from ...dust import IsotropicDust
 
     d, chi, rho, d_min = 1.e16, 1., 1.e-16, 0.5e16
-    tau_full = chi * rho * d   # = 1.0
+
+    if foreground_extinction:
+        tau = chi * rho * d   # = 1.0
+    else:
+        tau = chi * rho * (d - d_min)   # = 0.5
 
     def peak_flux(with_dust):
         m = Model()
@@ -917,7 +922,7 @@ def test_inside_observer_peeloff_optical_depth(tmpdir):
         i.set_image_size(360, 180)
         i.set_viewing_angles([90.], [0.])
         i.set_wavelength_range(1, 1., 1000.)
-        i.set_depth(d_min, 3.e16)   # nonzero d_min previously truncated the tau path
+        i.set_depth(d_min, 3.e16, foreground_extinction=foreground_extinction)
         m.set_n_initial_iterations(0)
         m.set_n_photons(imaging=100000)
         m.set_seed(-1)
@@ -926,7 +931,63 @@ def test_inside_observer_peeloff_optical_depth(tmpdir):
         return out.get_image(group=0).val[0, :, :, 0].max()
 
     ratio = peak_flux(with_dust=True) / peak_flux(with_dust=False)
-    np.testing.assert_allclose(ratio, np.exp(-tau_full), rtol=0.05)
+    np.testing.assert_allclose(ratio, np.exp(-tau), rtol=0.05)
+
+
+@pytest.mark.requires_hyperion_binaries
+@pytest.mark.parametrize('foreground_extinction', [False, True])
+def test_depth_slab_extinction(tmpdir, foreground_extinction):
+    # A point source sits at the centre of a purely-absorbing cube of flat
+    # opacity extending to +/-1.5, with an optical depth of 1 per unit length,
+    # and the peeled SED only includes a slab from -1 to 1, as in models where
+    # the ambient medium extends beyond the slab only so that the slab is
+    # full. By default, the material outside the slab does not contribute to
+    # the extinction, so the source is attenuated by exp(-1), and with
+    # foreground_extinction, the optical depth is integrated to the edge of
+    # the grid, so it is attenuated by exp(-1.5).
+    from ...dust import IsotropicDust
+
+    def flux(with_dust):
+        m = Model()
+        walls = np.linspace(-1.5, 1.5, 31)
+        m.set_cartesian_grid(walls, walls, walls)
+        dust = IsotropicDust([3.e9, 3.e16], [0., 0.], [1., 1.])
+        dust.set_lte_emissivities(n_temp=10, temp_min=0.1, temp_max=1.e4)
+        m.add_density_grid(np.ones((30, 30, 30)) * (1. if with_dust else 0.), dust)
+        s = m.add_point_source()
+        s.luminosity = 1.
+        s.temperature = 6000.
+        i = m.add_peeled_images(sed=True, image=False)
+        i.set_viewing_angles([0., 90.], [0., 0.])
+        i.set_depth(-1., 1., foreground_extinction=foreground_extinction)
+        i.set_track_origin('basic')
+        m.set_n_initial_iterations(0)
+        m.set_monochromatic(True, wavelengths=[1.])
+        m.set_n_photons(imaging_sources=100, imaging_dust=0)
+        m.write(tmpdir.join(random_id()).strpath)
+        out = m.run(tmpdir.join(random_id()).strpath)
+        return out.get_sed(component='source_emit').val[:, 0, 0]
+
+    ratio = flux(with_dust=True) / flux(with_dust=False)
+    np.testing.assert_allclose(ratio, np.exp(-1.5 if foreground_extinction else -1.), rtol=1e-10)
+
+
+def test_depth_foreground_extinction_io(tmpdir):
+    # The foreground_extinction setting should round-trip, and files written
+    # before it existed should be read with the default of False
+    from ...conf.conf_files import PeeledImageConf
+    import h5py
+    for value in [False, True]:
+        conf = PeeledImageConf()
+        conf.set_depth(-1., 1., foreground_extinction=value)
+        with h5py.File(tmpdir.join(random_id()).strpath, 'w') as f:
+            conf._write_depth(f)
+            new = PeeledImageConf()
+            new._read_depth(f)
+            assert new.foreground_extinction is value
+            del f.attrs['foreground_extinction']
+            new._read_depth(f)
+            assert new.foreground_extinction is False
 
 
 @pytest.mark.requires_hyperion_binaries

@@ -344,6 +344,12 @@ contain the following attributes:
   ``inside_observer`` is ``no``, and ``0`` and ``+inf`` respectively if
   ``inside_observer`` is ``yes``.
 
+* ``foreground_extinction``: whether to include the extinction from material
+  between ``d_min`` and the observer (or the edge of the grid if
+  ``inside_observer`` is ``no``). This should be given as a string that can be
+  either ``yes`` or ``no``, and defaults to ``no`` if not present, in which case
+  the optical depth is only integrated up to ``d_min``.
+
 * ``inside_observer``: whether to compute the image from an observer located
   inside the grid, or from an observer at infinity. This should be given as a
   string that can be either ``yes`` or ``no``. In most cases you will likely

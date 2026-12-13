@@ -1510,7 +1510,7 @@ class PeeledImageConf(ImageConf):
         group.attrs['peeloff_y'] = self.peeloff_origin[1]
         group.attrs['peeloff_z'] = self.peeloff_origin[2]
 
-    def set_depth(self, d_min, d_max):
+    def set_depth(self, d_min, d_max, foreground_extinction=False):
         '''
         Set the minimum and maximum distance between which photons should be
         peeled off.
@@ -1527,17 +1527,30 @@ class PeeledImageConf(ImageConf):
            and d_max are the distances closest and furthest from the observer
            respectively. The origin is the position of the observer if inside
            the model, otherwise it is the origin of the grid.
+        foreground_extinction : bool, optional
+           By default, the optical depth to the observer is only integrated
+           up to d_min, so that the material outside the depth range does not
+           contribute to the extinction, as if the model only consisted of
+           the material inside the depth range. If set to `True`, the
+           extinction from the material between d_min and the observer (or
+           the edge of the grid for observers outside the grid) is included.
         '''
         self.d_min = d_min
         self.d_max = d_max
+        self.foreground_extinction = foreground_extinction
 
     def _read_depth(self, group):
         self.d_min = group.attrs['d_min']
         self.d_max = group.attrs['d_max']
+        if 'foreground_extinction' in group.attrs:
+            self.foreground_extinction = str2bool(group.attrs['foreground_extinction'])
+        else:
+            self.foreground_extinction = False
 
     def _write_depth(self, group):
         group.attrs['d_min'] = self.d_min
         group.attrs['d_max'] = self.d_max
+        group.attrs['foreground_extinction'] = bool2str(self.foreground_extinction)
 
     def _read_viewing_info(self, group):
 

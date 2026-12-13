@@ -170,6 +170,30 @@ def test_peeloff_hidden_cells(tmpdir, escape):
         assert np.exp(-2.1) <= flux / reference <= np.exp(-2.) * (1 + 1e-10)
 
 
+@pytest.mark.requires_hyperion_binaries
+@pytest.mark.parametrize('foreground_extinction', [False, True])
+def test_peeloff_hidden_cells_slab(tmpdir, foreground_extinction):
+
+    # The source is in the central cell, from which the minimum optical depth
+    # to escape the grid is 4.9, higher than the maximum of 2. If the SED only
+    # includes a slab from -0.3 to 0.3, the optical depth to the observer is
+    # by default only integrated up to the edge of the slab, and is then 1.5,
+    # so the photons should still be peeled off even though the cell is
+    # hidden. With foreground_extinction, the optical depth is integrated to
+    # the edge of the grid, so the photons are not peeled off.
+
+    reference = source_flux(tmpdir, escape=False, peeloff_tau_max=1000.) / np.exp(-5.)
+
+    m = sphere_model(escape=True, peeloff_tau_max=2.)
+    m.peeled_output[0].set_depth(-0.3, 0.3, foreground_extinction=foreground_extinction)
+    flux = run(tmpdir, m).get_sed(component='source_emit').val[0, 0, 0]
+
+    if foreground_extinction:
+        assert flux == 0.
+    else:
+        np.testing.assert_allclose(flux / reference, np.exp(-1.5), rtol=1e-10)
+
+
 def dust_flux(tmpdir, emission_max_escape_optical_depth):
     out = run(tmpdir, sphere_model(dust_photons=True, specific_energy=1.e10,
                                    emission_max_escape_optical_depth=emission_max_escape_optical_depth))
@@ -192,11 +216,12 @@ def test_emission_hidden_cells(tmpdir):
     assert 0. < flux_outer < flux_all
 
 
-@pytest.mark.parametrize('image_setting', ['inside_observer', 'ignore_optical_depth'])
+@pytest.mark.parametrize('image_setting', ['inside_observer', 'ignore_optical_depth', 'depth'])
 def test_emission_hidden_cells_invalid_images(tmpdir, image_setting):
 
     # Cells hidden from observers outside the grid can be visible to inside
-    # observers and in images that ignore the optical depth, so skipping their
+    # observers, in images that ignore the optical depth, and in images that
+    # only integrate the optical depth up to a finite d_min, so skipping their
     # emission is not allowed in these cases
 
     m = sphere_model(dust_photons=True, emission_max_escape_optical_depth=200.)
@@ -206,15 +231,27 @@ def test_emission_hidden_cells_invalid_images(tmpdir, image_setting):
         i.set_inside_observer((0., 0., 0.))
         i.set_image_limits(180., -180., -90., 90.)
         message = "with inside observers"
-    else:
+    elif image_setting == 'ignore_optical_depth':
         i.set_viewing_angles([90.], [0.])
         i.set_image_limits(-1., 1., -1., 1.)
         i.set_ignore_optical_depth(True)
         message = "with peeled images that ignore the optical depth"
+    else:
+        i.set_viewing_angles([90.], [0.])
+        i.set_image_limits(-1., 1., -1., 1.)
+        i.set_depth(-0.5, 0.5)
+        message = ("with peeled images with a finite d_min, unless "
+                   "foreground_extinction is set in set_depth")
 
     with pytest.raises(ValueError) as exc:
         m.write(tmpdir.join(random_id()).strpath)
     assert exc.value.args[0] == "Cannot use emission_max_escape_optical_depth " + message
+
+    # With foreground_extinction, the optical depth is integrated to the edge
+    # of the grid, so the model can be written
+    if image_setting == 'depth':
+        i.set_depth(-0.5, 0.5, foreground_extinction=True)
+        m.write(tmpdir.join(random_id()).strpath)
 
     # Without emission_max_escape_optical_depth, the model can be written
     m.set_monochromatic(True, wavelengths=[1.])
