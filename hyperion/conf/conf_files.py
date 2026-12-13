@@ -364,8 +364,9 @@ class RunConf(object):
         When computing the contribution of a photon to peeled images and SEDs,
         the optical depth to the observer (or to the edge of the grid) is
         integrated along the line of sight. Once the optical depth exceeds
-        this value, the integration is stopped since the contribution of the
-        photon, which is attenuated by exp(-tau), is then negligible.
+        this value, the integration is stopped and the photon is not counted,
+        since its contribution, which is attenuated by exp(-tau), is then
+        negligible.
 
         The default value of 1000 does not change any contribution, since
         exp(-tau) is exactly zero in double precision for tau above 745.

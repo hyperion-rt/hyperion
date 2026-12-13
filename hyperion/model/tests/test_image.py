@@ -936,8 +936,7 @@ def test_max_peeloff_optical_depth(tmpdir, tau_max):
     # opacity, divided into 200 cells along the line of sight, so that the
     # optical depth to the observer is 5. The peeled flux should be attenuated
     # by exp(-5) unless the maximum peeloff optical depth is lower, in which
-    # case the integration should stop within one cell (of optical depth
-    # 0.05) of the maximum.
+    # case the photons should not be peeled off at all.
     from ...dust import IsotropicDust
 
     chi, rho = 1., 5.
@@ -968,7 +967,7 @@ def test_max_peeloff_optical_depth(tmpdir, tau_max):
     ratio = flux(with_dust=True) / flux(with_dust=False)
 
     if tau_max == 2.:
-        assert np.exp(-2.05) * (1 - 1e-10) <= ratio <= np.exp(-2.) * (1 + 1e-10)
+        assert ratio == 0.
     else:
         np.testing.assert_allclose(ratio, np.exp(-5.), rtol=1e-10)
 
